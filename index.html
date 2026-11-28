@@ -2426,7 +2426,27 @@ select option{background:var(--coal3);}
    sube, pero el logo terminado es el logo, no un medidor lleno. */
 #muki-carga.listo #mc-llena{fill:#fff;transition:fill .35s}
 #muki-carga.listo #mc-destello{opacity:0;transition:opacity .3s}
+/* LA BARRITA DE CARGA, al estilo del arranque de un teléfono: fina, con un brillo que corre por
+   lo ya cargado —así se ve vivo aunque la nube tarde— y que al terminar queda encendida. El
+   logo ya no hace de barra: queda completo y quieto, y solo se enciende al final. */
+#muki-carga{transition:opacity .45s ease}
+#muki-carga.sale{opacity:0}
+#muki-carga .mc-barra{width:min(220px,60vw);height:4px;border-radius:4px;background:rgba(148,163,184,.16);margin:30px auto 0;overflow:hidden}
+#muki-carga .mc-barra i{display:block;position:relative;height:100%;width:0;border-radius:4px;overflow:hidden;
+  background:linear-gradient(90deg,#1668cf,#3b8bff 60%,#9fdcff);box-shadow:0 0 12px rgba(90,162,255,.75);
+  transition:width .55s cubic-bezier(.3,.8,.3,1)}
+#muki-carga .mc-barra i::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);
+  transform:translateX(-100%);animation:mc-brillo 1.3s linear infinite}
+@keyframes mc-brillo{to{transform:translateX(100%)}}
+#muki-carga.listo .mc-barra i{background:#cdeeff;box-shadow:0 0 18px #9fdcff,0 0 36px rgba(90,162,255,.6)}
+#mc-destello{display:none}
+#muki-carga .mc-marca{position:relative}
+#muki-carga .mc-marca::before{content:'';position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;
+  background:radial-gradient(circle,rgba(110,190,255,.55) 0%,rgba(47,155,255,.18) 40%,transparent 70%);opacity:0;transform:scale(.6);pointer-events:none}
+#muki-carga.listo .mc-marca::before{animation:mc-halo .9s ease-out forwards}
+@keyframes mc-halo{0%{opacity:0;transform:scale(.6)}35%{opacity:1;transform:scale(1.05)}100%{opacity:.55;transform:scale(1.15)}}
 @media (prefers-reduced-motion:reduce){
+  #muki-carga .mc-barra i::after{animation:none}
   .mc-corre,.mc-base{animation:none}
   .mc-corre{stroke-dasharray:none;opacity:.9}
 }
@@ -2527,6 +2547,9 @@ select option{background:var(--coal3);}
     </div>
     <div class="mc-nombre">Muki<b>Cloud</b></div>
     <div class="mc-lema">SMART INTERACTIONS</div>
+    <!-- LA BARRITA. Pedido del usuario (28/11/2026): el logo quieto y, debajo, una barra fina que se
+         ilumina con lo que de verdad va bajando de la nube; al terminar, el logo brilla y entra. -->
+    <div class="mc-barra" aria-hidden="true"><i id="mc-barra-fill"></i></div>
 
     <!-- EL MUKI. Pica la roca mientras se descargan los datos: el movimiento es la prueba de que
          el sistema sigue trabajando. Si se queda quieto, algo pasó — y eso también se ve. -->
@@ -32412,18 +32435,17 @@ function _mcMedir(){
 }
 // Pinta el avance sobre el logo: el aro y el nivel de la montaña.
 function _mcPintar(pct){
-  const L=_mcMedir();
+  _mcMedir();
   const p=Math.max(0,Math.min(100,Number(pct)||0))/100;
-  const aro=document.getElementById('mc-aro');
-  if(aro) aro.style.strokeDashoffset=(L*(1-p));
-  // La montaña va de y=58 (vacía) a y=24 (llena). Se llena desde abajo.
-  const r=document.getElementById('mc-llena');
-  if(r){ const y=58-(34*p); r.setAttribute('y', y.toFixed(1)); r.setAttribute('height', (92-y).toFixed(1)); }
+  // El avance va en la barrita de abajo. El logo se muestra completo y quieto desde el inicio.
+  const f=document.getElementById('mc-barra-fill'); if(f) f.style.width=(p*100).toFixed(1)+'%';
+  const aro=document.getElementById('mc-aro'); if(aro) aro.style.strokeDashoffset=0;
+  const r=document.getElementById('mc-llena'); if(r){ r.setAttribute('y','24'); r.setAttribute('height','68'); }
 }
 function mukiCargaMostrar(){
   const el=document.getElementById('muki-carga'); if(!el || _mcCerrada) return;
   _mcAbierta=true; _mcPasos=0;
-  el.classList.remove('listo');
+  el.classList.remove('listo'); el.classList.remove('sale');
   el.classList.add('on');
   _mcMedir(); _mcPintar(0);
   mukiCargaPaso('Sincronizando con la nube…','Esto puede tardar si la señal está débil',4);
@@ -32466,7 +32488,9 @@ function mukiCargaOcultar(forzado){
      Si el usuario apretó "entrar sin esperar" no hay nada que celebrar: se sale de una. */
   if(!forzado) el.classList.add('listo');
   _mcAbierta=false;
-  setTimeout(()=>{ el.classList.remove('on'); el.classList.remove('listo'); }, forzado?120:780);
+  // El logo brilla, y recién entonces la pantalla se desvanece hacia el sistema.
+  setTimeout(()=>{ el.classList.add('sale'); }, forzado?60:900);
+  setTimeout(()=>{ el.classList.remove('on'); el.classList.remove('listo'); el.classList.remove('sale'); }, forzado?520:1380);
 }
 
 async function initSistema(){
