@@ -2570,7 +2570,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <div class="login-brand-name"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-403</span></div>
+        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-404</span></div>
       </div>
       <div class="login-brand-bottom">
         <div class="login-brand-desc">
@@ -2615,7 +2615,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <span class="login-form-logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></span>
-        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-403</span></div>
+        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-404</span></div>
       </div>
 
       <div class="login-form-body">
@@ -2783,7 +2783,7 @@ select option{background:var(--coal3);}
     </div>
     <div class="logo-meta">
       <div class="logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.28-403</span></div>
+      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.28-404</span></div>
     </div>
   </div>
   <nav class="nav">
@@ -7475,7 +7475,20 @@ const DM_CSS=`
    por eso queda en '2026-11'. Para volver al ciclo real basta con poner null.
    SOLO CAMBIA LO QUE SE MIRA —portada, factor de carga, tablero y eficiencia operativa—. Guardar,
    cerrar, bloquear y el resto de Operaciones siguen con el ciclo real. */
-const OPS_CICLO_VISTA=null;   // 28/11/2026: el usuario pidió volver al ciclo real
+const OPS_CICLO_VISTA='2026-11';        // 28/11/2026: el usuario pidió ver otra vez el ciclo que empezó el 26/10…
+const OPS_CICLO_VISTA_FIN='2026-11-30';  // …estirado hasta el 30/11, como si todavía siguiera abierto
+/* La ventana que se MIRA en Operaciones: la del ciclo, o la del ciclo en revisión estirada hasta
+   OPS_CICLO_VISTA_FIN. Solo la usan las vistas (portada, factor de carga, tablero, eficiencia y
+   producido); guardar y cerrar siguen con ventanaMes y el ciclo real. */
+function opsVentanaVista(per){
+  const w=ventanaMes(per, AREA_OP);
+  if(OPS_CICLO_VISTA && per===OPS_CICLO_VISTA && OPS_CICLO_VISTA_FIN && OPS_CICLO_VISTA_FIN>w.fin) return {ini:w.ini, fin:OPS_CICLO_VISTA_FIN};
+  return w;
+}
+function opsDiasVista(per){   // {total, transc} de la ventana que se mira
+  const w=opsVentanaVista(per), ini=new Date(w.ini+'T00:00:00'), fin=new Date(w.fin+'T00:00:00'), h=new Date(hoy()+'T00:00:00');
+  const total=Math.round((fin-ini)/864e5)+1; return {total, transc:Math.max(1,Math.min(total,Math.round(((h<fin?h:fin)-ini)/864e5)+1))};
+}
 function opsPeriodoVista(){
   const real=(typeof periodoActual==='function')?periodoActual(AREA_OP):hoy().slice(0,7);
   return (OPS_CICLO_VISTA && OPS_CICLO_VISTA<real)?OPS_CICLO_VISTA:real;
@@ -7498,16 +7511,17 @@ function _dmDatos(){
      `mes`. Son dos ciclos distintos y cada cuadro dice el suyo. */
   const mes=hoy().slice(0,7);                                                    // calendario
   const mesOp=(typeof opsPeriodoVista==='function')?opsPeriodoVista():finMesActual(AREA_OP);   // ciclo 26→25 que se muestra
-  const w=ventanaMes(mesOp, AREA_OP);
+  const w=opsVentanaVista(mesOp);
   const ini=new Date(w.ini+'T00:00:00'), fin=new Date(w.fin+'T00:00:00');
   const nDias=Math.round((fin-ini)/86400000)+1;
-  const hoyIso=hoy(), dTransc=Math.max(1,Math.min(nDias,(typeof diasTranscurridosPeriodo==='function')?diasTranscurridosPeriodo(mesOp):nDias));
+  const hoyIso=hoy(), dTransc=opsDiasVista(mesOp).transc;
   const dCal=Number(hoyIso.slice(8,10))||1;                                      // día del mes calendario
   const esp=dTransc/nDias;
   const dias=[]; for(let i=0;i<nDias;i++){ const d=new Date(ini); d.setDate(d.getDate()+i); dias.push(_dmISO(d)); }
   const M=state.metas||{}, diasMeta=M.dias||M.diasMes||26;
   // ── OPERACIONES: avance por labor (la misma fuente que el resto del Dashboard)
-  const perf=(state.perforacion||[]).filter(p=>enVentana(p.fecha,mesOp,AREA_OP));
+  const enW=f=>{ const d=String(f||'').slice(0,10); return d>=w.ini&&d<=w.fin; };
+  const perf=(state.perforacion||[]).filter(p=>enW(p.fecha));
   const visibles=frentesVisibles(f=>perf.some(p=>String(p.frente)===String(f.id))).filter(f=>!f.tajo);
   const frentes=visibles.map(f=>{
     const serie=dias.map(dd=>perf.filter(p=>String(p.frente)===String(f.id)&&String(p.fecha).slice(0,10)===dd).reduce((s,p)=>s+(Number(p.metros)||0),0));
@@ -7515,7 +7529,7 @@ function _dmDatos(){
   }).filter(f=>f.meta>0||f.av>0);
   const total=dias.map((dd,i)=>frentes.reduce((s,f)=>s+f.serie[i],0));
   // Reportes del jefe de guardia del ciclo (para el detalle y para saber qué días faltan)
-  const rg=(state.reportesGuardia||[]).filter(r=>enVentana(r.fecha,mesOp,AREA_OP));
+  const rg=(state.reportesGuardia||[]).filter(r=>enW(r.fecha));
   const conReporte=new Set(rg.map(r=>String(r.fecha).slice(0,10)));
   // ── LOGÍSTICA y MANTENIMIENTO: el cálculo del Informe de Cierre
   let C=null; try{ C=cieDatos(mes); }catch(e){ console.warn('[dash] cieDatos',e); }
@@ -8416,7 +8430,7 @@ function fcVentanaLbl(){
      31/10" hacía pensar en una ventana de cinco días; el ciclo es del 26/10 al 25/11 y lo que se
      ve es lo que va corrido de él. */
   let cierre='';
-  try{ const r=(typeof ventanaMes==='function')?ventanaMes(v.periodo, AREA_OP):null; if(r&&r.fin) cierre=dd(r.fin); }catch(e){}
+  try{ const r=(typeof opsVentanaVista==='function')?opsVentanaVista(v.periodo):ventanaMes(v.periodo, AREA_OP); if(r&&r.fin) cierre=dd(r.fin); }catch(e){}
   return 'Ciclo '+(n||v.periodo)+' · del '+dd(v.ini)+(cierre?' al '+cierre:'')+
          ' · graficado hasta el '+dd(v.fin);
 }
@@ -8434,7 +8448,7 @@ function fcVentana(){
   const hoyStr=hoy();
   try{
     const per=(typeof opsPeriodoVista==='function')?opsPeriodoVista():((typeof periodoActual==='function')?periodoActual(AREA_OP):'');
-    const v=(typeof ventanaMes==='function')?ventanaMes(per, AREA_OP):null;
+    const v=(typeof opsVentanaVista==='function')?opsVentanaVista(per):((typeof ventanaMes==='function')?ventanaMes(per, AREA_OP):null);
     if(v && v.ini) return { ini:v.ini, fin:(hoyStr<v.fin?hoyStr:v.fin), periodo:per };
   }catch(e){}
   const t=new Date(hoyStr+'T12:00:00'); t.setDate(t.getDate()-(FC_DIAS-1));
@@ -8809,7 +8823,7 @@ function efopTipoDeFrente(f){
 }
 // Toda la cuenta de un ciclo en un solo lugar: tablero, dona y tablas leen de aquí.
 function efopDatos(per){
-  const w=ventanaMes(per, AREA_OP);
+  const w=(typeof opsVentanaVista==='function')?opsVentanaVista(per):ventanaMes(per, AREA_OP);
   const reps=(state.reportesGuardia||[]).filter(r=>{const f=String(r&&r.fecha||'').slice(0,10); return f>=w.ini&&f<=w.fin;});
   const disp=[], sinTarifa={}, porLab={};
   const G=reps.map(r=>{
@@ -27859,11 +27873,12 @@ function renderTableroOp(){
      fuera y el acumulado arrancaba en falso contra una meta que sí lo incluía. */
   const ts=hoy(), mesAct=(typeof opsPeriodoVista==='function')?opsPeriodoVista():((typeof finMesActual==='function')?finMesActual(AREA_OP):ts.slice(0,7));
   const rg=(state.reportesGuardia||[]);
-  const rgMes=rg.filter(r=>(typeof enVentana==='function')?enVentana(r.fecha,mesAct,AREA_OP):((r.fecha||'').slice(0,7)===mesAct));
+  const _wv=(typeof opsVentanaVista==='function')?opsVentanaVista(mesAct):ventanaMes(mesAct,AREA_OP);
+  const rgMes=rg.filter(r=>{ const d=String(r.fecha||'').slice(0,10); return d>=_wv.ini&&d<=_wv.fin; });
   const rgHoy=rg.filter(r=>r.fecha===ts);
   const sumF=(arr,key,k)=>arr.reduce((s,r)=>s+(r[key]?.[k]||0),0);
   const dias=state.metas.dias||26;
-  const diasPeriodo=diasDelPeriodo(mesAct);   // horizonte del pronóstico (30/31/28 días 26→25)
+  const diasPeriodo=(typeof opsDiasVista==='function')?opsDiasVista(mesAct).total:diasDelPeriodo(mesAct);   // horizonte del pronóstico (30/31/28 días 26→25)
   // Personal distribuido (por ahora solo Frente 1/2 tienen asignación de personal)
   const dist=state.distribucion||{};
   // Gasto de explosivo por frente (acumulado del mes) — solo Brenda/CRNE tienen desglose
@@ -27881,7 +27896,7 @@ function renderTableroOp(){
   // ── Datos por frente (los 5 configurados en FRENTES) ──
   // Divisor del ritmo diario = días CALENDARIO transcurridos del periodo 26→25 (no solo días con
   // reporte), para no inflar el pronóstico al inicio del ciclo ni descuadrar frentes vs total.
-  const diasTransc=diasTranscurridosPeriodo(mesAct);
+  const diasTransc=(typeof opsDiasVista==='function')?opsDiasVista(mesAct).transc:diasTranscurridosPeriodo(mesAct);
   const datos=frentesVisibles(f=>sumF(rgMes,f.key,'metros')>0).map(f=>{
     const hoyM=r1m(sumF(rgHoy,f.key,'metros'));
     const mesM=r1m(sumF(rgMes,f.key,'metros'));

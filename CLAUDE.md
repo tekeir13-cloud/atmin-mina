@@ -115,9 +115,11 @@ Residente** (quien dirigió el trabajo, quien paga, quien responde).
   el 26 ya se ve solo el ciclo nuevo. Eso lo da `periodoActual(AREA_OP)`.
 - **Logística, Recursos Humanos, Mantenimiento** y los tanques van por **mes calendario, del 1 al
   último día**, también en sus cuadros del dashboard.
-- **Vista en revisión:** `OPS_CICLO_VISTA` en `index.html` puede fijar las vistas de Operaciones en
-  un ciclo ya cerrado para revisarlo (`'AAAA-MM'`). Del 27 al 28/11/2026 estuvo en `'2026-11'`; el
-  28/11 el usuario pidió volver al ciclo real y quedó en **`null`**. Solo cambia lo que se mira;
+- **Vista en revisión:** `OPS_CICLO_VISTA` (+ `OPS_CICLO_VISTA_FIN`) en `index.html` fija las vistas de
+  Operaciones en un ciclo ya cerrado, y lo puede estirar hasta una fecha. **Hoy (28/11/2026):
+  `'2026-11'` hasta `'2026-11-30'`** → se ve el ciclo 26/10 → 30/11 como si siguiera abierto,
+  incluido lo producido del 26 al 30/11. **Cuando el usuario pida "regresarlo en línea", se pone
+  `OPS_CICLO_VISTA=null`** (el FIN deja de contar solo). Solo cambia lo que se mira (`opsVentanaVista`);
   guardar y cerrar siempre usan el ciclo real.
 
 ## PROPUESTAS GUARDADAS (no implementar sin pedido)
