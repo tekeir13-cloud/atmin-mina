@@ -2570,7 +2570,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <div class="login-brand-name"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-404</span></div>
+        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-405</span></div>
       </div>
       <div class="login-brand-bottom">
         <div class="login-brand-desc">
@@ -2615,7 +2615,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <span class="login-form-logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></span>
-        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-404</span></div>
+        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-405</span></div>
       </div>
 
       <div class="login-form-body">
@@ -2783,7 +2783,7 @@ select option{background:var(--coal3);}
     </div>
     <div class="logo-meta">
       <div class="logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.28-404</span></div>
+      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.28-405</span></div>
     </div>
   </div>
   <nav class="nav">
@@ -2879,6 +2879,7 @@ select option{background:var(--coal3);}
             <button id="btn-historial-cierres" class="tb-mi" onclick="cerrarMenuUsuario();verHistorialCierres()">🗂 Historial de cierres</button>
             <button id="btn-admin-usuarios" class="tb-mi" onclick="cerrarMenuUsuario();abrirModal('modal-admin-usuarios');renderAdminUsuarios()">👥 Usuarios</button>
             <button class="tb-mi" onclick="cerrarMenuUsuario();abrirDiagSync()">🔄 Sincronizar equipos</button>
+            <button class="tb-mi" onclick="cerrarMenuUsuario();mukiTour()">🎓 Ver tutorial con Muki</button>
             <div style="height:1px;background:var(--border);margin:5px 4px"></div>
             <button id="btn-salir" class="tb-mi" style="color:#f87171" onclick="cerrarMenuUsuario();doLogout()">⏻ Cerrar sesión</button>
           </div>
@@ -32259,6 +32260,7 @@ function iniciarSesion(user){
   mostrarBottomNav(true);
   try{ armarBottomNav(); }catch(e){}
   setTimeout(()=>setActiveBottomNav('dashboard'), 100);
+  try{ setTimeout(()=>{ try{ mukiTourAuto(); }catch(e){} }, 3500); }catch(e){}   // Muki: tutorial la primera vez
   // Extras — no críticos, no bloquean si fallan
   try{ setTimeout(() => deepmineVoice(), 300); }catch(e){}
   try{ mostrarConexiones(); }catch(e){}
@@ -39860,6 +39862,177 @@ async function puntoDiaGuardar(forzar){
 }
 
 // Menú del usuario: recoge lo administrativo que antes llenaba la barra superior.
+/* ═══ MUKI — EL TUTORIAL DE BIENVENIDA ════════════════════════════════════════════════════════
+   Idea del usuario (28/11/2026): un personaje que, ni bien se entra al aplicativo, muestre los
+   botones PRINCIPALES. Cada usuario ve solo los módulos que su cuenta puede abrir: el recorrido se
+   arma con los botones del menú que están habilitados para él, no con una lista fija.
+   Sale una sola vez por usuario (se recuerda en este equipo) y se puede volver a ver desde el menú
+   del usuario. Todo es SVG y CSS de la propia app: funciona sin internet. */
+const MUKI_TOUR_V=1;
+const MUKI_MOD={
+  dashboard:    ['Dashboard KPI','El resumen de la operación: avance del ciclo, producido, logística, mantenimiento y personal. Toca cualquier cuadro para ver su detalle o su presentación.'],
+  logistica:    ['Logística','Ingresos y salidas del almacén, combustible y el Informe de Cierre de Mes.'],
+  rrhh:         ['Recursos Humanos','Fichas del personal, el Tareo Mensual —con su botón Subir Excel—, las tarjetas de tareo y la planilla.'],
+  operaciones:  ['Operaciones','El Reporte del Jefe de Guardia y el tablero: factor de carga y eficiencia operativa de cada jefe.'],
+  mantenimiento:['Mantenimiento','Los trabajos a las máquinas, sus kits y las horas hombre.'],
+  finanzas:     ['Finanzas','Costos, valorizaciones y el resultado del mes.'],
+  montebravo:   ['Monte Bravo','La unidad Monte Bravo: su personal, su tareo y su producción.'],
+  seguridad:    ['Seguridad','Reportes de seguridad e incidentes. El número rojo te avisa lo pendiente.'],
+  ia:           ['Asistente IA','NIA, la asistente: pregúntale por el avance, el stock o los costos.'],
+  reporte:      ['Reporte Mensual','El reporte del mes, listo para imprimir.'],
+  compresorista:['Compresorista','El parte diario del compresorista: petróleo, horómetros y materiales.'],
+  compras:      ['Compras','Órdenes de compra y facturas.'],
+};
+function mukiSVG(tam){
+  return `<svg class="mk-svg" viewBox="0 0 150 140" width="${tam||96}" height="${(tam||96)*140/150}" aria-hidden="true">
+   <defs><linearGradient id="mkC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc0ff"/><stop offset="1" stop-color="#1668cf"/></linearGradient>
+     <linearGradient id="mkL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6c8" stop-opacity=".95"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></linearGradient>
+     <linearGradient id="mkY" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
+   <ellipse class="mk-sombra" cx="72" cy="133" rx="36" ry="5" fill="#000" opacity=".2"/>
+   <g class="mk-cuerpo">
+     <path class="mk-haz" d="M88 31 L150 8 L150 52 Z" fill="url(#mkL)"/>
+     <g class="mk-brazoI"><path d="M30 92 q-14 4 -18 16" stroke="#3b8bff" stroke-width="9" stroke-linecap="round" fill="none"/></g>
+     <g fill="url(#mkC)"><circle cx="44" cy="80" r="26"/><circle cx="72" cy="66" r="33"/><circle cx="100" cy="82" r="24"/><rect x="28" y="80" width="90" height="34" rx="17"/></g>
+     <ellipse cx="56" cy="50" rx="13" ry="6" fill="#fff" opacity=".3"/>
+     <path d="M42 46 Q72 6 102 46 Z" fill="url(#mkY)"/>
+     <rect x="70" y="16" width="7" height="30" rx="3" fill="#d97706" opacity=".55"/>
+     <rect x="35" y="43" width="74" height="8" rx="4" fill="#d97706"/>
+     <circle cx="88" cy="31" r="7" fill="#fffbe6" stroke="#d97706" stroke-width="2.4"/>
+     <g class="mk-ojos"><ellipse cx="59" cy="78" rx="6.5" ry="8" fill="#fff"/><ellipse cx="86" cy="78" rx="6.5" ry="8" fill="#fff"/>
+       <circle cx="60" cy="80" r="3.9" fill="#0b1b3a"/><circle cx="87" cy="80" r="3.9" fill="#0b1b3a"/>
+       <circle cx="61.4" cy="78.3" r="1.3" fill="#fff"/><circle cx="88.4" cy="78.3" r="1.3" fill="#fff"/></g>
+     <ellipse cx="48" cy="92" rx="5.5" ry="3.2" fill="#ff8fb1" opacity=".65"/><ellipse cx="97" cy="92" rx="5.5" ry="3.2" fill="#ff8fb1" opacity=".65"/>
+     <path d="M64 93 Q72.5 101 81 93" stroke="#0b1b3a" stroke-width="3" fill="none" stroke-linecap="round"/>
+     <g class="mk-brazoD"><path d="M116 88 q16 -6 18 -22" stroke="#3b8bff" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="134" cy="64" r="6.5" fill="#7cc0ff"/></g>
+   </g></svg>`;
+}
+const MUKI_CSS=`
+#mk-velo{position:fixed;inset:0;z-index:10000;background:transparent}
+#mk-spot{position:fixed;z-index:10001;pointer-events:none;border-radius:12px;box-shadow:0 0 0 9999px rgba(4,10,24,.64);outline:2px solid #5aa2ff;transition:all .38s cubic-bezier(.2,.8,.2,1)}
+#mk-spot.sin{width:0!important;height:0!important;outline:0;left:50%!important;top:50%!important}
+#mk-spot::after{content:'';position:absolute;inset:-6px;border-radius:16px;border:2px solid rgba(90,162,255,.55);animation:mkPulso 1.6s ease-out infinite}
+#mk-card{position:fixed;z-index:10002;width:min(360px,calc(100vw - 24px));background:var(--coal2,#0f1a2e);color:var(--text,#e5edf9);border:1px solid rgba(90,162,255,.35);border-radius:18px;padding:14px 16px 12px;box-shadow:0 24px 60px rgba(0,0,0,.45);transition:left .38s cubic-bezier(.2,.8,.2,1),top .38s cubic-bezier(.2,.8,.2,1);font-family:'DM Sans',system-ui,sans-serif}
+#mk-card.grande{width:min(440px,calc(100vw - 24px));text-align:center}
+#mk-card .mk-fila{display:flex;gap:12px;align-items:flex-start}
+#mk-card.grande .mk-fila{flex-direction:column;align-items:center}
+#mk-card .mk-t{font-size:15px;font-weight:800;margin:2px 0 4px;color:var(--text,#fff)}
+#mk-card .mk-d{font-size:13px;line-height:1.5;color:var(--text2,#c7d2e6)}
+#mk-card .mk-pie{display:flex;align-items:center;gap:8px;margin-top:12px}
+#mk-card .mk-pts{display:flex;gap:4px;flex-wrap:wrap;margin-right:auto}
+#mk-card .mk-pts i{width:6px;height:6px;border-radius:50%;background:rgba(127,150,190,.4)}
+#mk-card .mk-pts i.on{background:#5aa2ff;width:16px;border-radius:3px}
+#mk-card .mk-barra{flex:1;height:5px;border-radius:3px;background:rgba(127,150,190,.25);overflow:hidden;margin-right:6px}
+#mk-card .mk-barra i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#1668cf,#5aa2ff);transition:width .35s}
+#mk-card button{font:700 12px 'DM Sans',sans-serif;border-radius:999px;padding:7px 14px;cursor:pointer;border:1px solid rgba(127,150,190,.4);background:transparent;color:var(--text2,#c7d2e6)}
+#mk-card button.mk-si{background:linear-gradient(90deg,#1668cf,#3b8bff);border:0;color:#fff;box-shadow:0 4px 14px rgba(22,104,207,.35)}
+#mk-card .mk-salta{border:0;padding:7px 6px;color:var(--text3,#8a97ad);font-weight:600}
+#mk-card .mk-nombre{font-size:10px;font-weight:800;letter-spacing:2px;color:#5aa2ff;text-transform:uppercase}
+.mk-cuerpo{animation:mkBob 2.6s ease-in-out infinite}
+.mk-sombra{animation:mkSombra 2.6s ease-in-out infinite;transform-origin:72px 133px}
+.mk-ojos{transform-origin:72px 79px;animation:mkParpadeo 4.4s infinite}
+.mk-brazoD{transform-origin:116px 88px;animation:mkSaludo 1.2s ease-in-out infinite}
+.mk-haz{animation:mkHaz 3.2s ease-in-out infinite}
+@keyframes mkBob{50%{transform:translateY(-5px)}}
+@keyframes mkSombra{50%{transform:scaleX(.86);opacity:.12}}
+@keyframes mkParpadeo{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}}
+@keyframes mkSaludo{50%{transform:rotate(-22deg)}}
+@keyframes mkHaz{50%{opacity:.55}}
+@keyframes mkPulso{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.08)}}
+@keyframes mkEntra{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+#mk-card{animation:mkEntra .4s cubic-bezier(.2,.8,.2,1) both}
+:root[data-theme="light"] #mk-card{background:#fff;color:#0f172a;border-color:rgba(22,104,207,.25)}
+:root[data-theme="light"] #mk-card .mk-t{color:#0f172a}:root[data-theme="light"] #mk-card .mk-d{color:#334155}`;
+let _mk=null;
+function _mkVisible(el){ if(!el) return false; const r=el.getBoundingClientRect(); return r.width>0&&r.height>0&&getComputedStyle(el).visibility!=='hidden'; }
+function mukiPasos(){
+  const u=(typeof usuarioActivo!=='undefined'&&usuarioActivo)||{}, nombre=String(u.nombre||'').split(' ')[0]||'';
+  const movil=window.innerWidth<=820, P=[];
+  P.push({t:'¡Hola'+(nombre&&!/^(Jefe|Administrador|Logístico|Ingeniero|Gerente)/i.test(nombre)?', '+nombre:'')+'! Soy Muki',
+          d:'Te muestro en un minuto los botones principales de MukiCloud. Solo verás los módulos que tu usuario puede abrir.',grande:1});
+  const mods=Array.isArray(u.modulos)?u.modulos:[];
+  if(!movil){
+    document.querySelectorAll('.sidebar .nav-item, .nav-item').forEach(b=>{
+      const m=(b.getAttribute('onclick')||'').match(/navigate\('([^']+)'\)/); if(!m||!MUKI_MOD[m[1]]) return;
+      if(b.getAttribute('data-locked')==='1'||!_mkVisible(b)||P.some(x=>x.mod===m[1])) return;
+      P.push({el:b,mod:m[1],t:MUKI_MOD[m[1]][0],d:MUKI_MOD[m[1]][1]}); });
+  } else {
+    const resto=[];
+    Object.keys(MUKI_MOD).forEach(m=>{ if(mods.length&&!mods.includes(m)) return; const bn=document.getElementById('bn-'+m);
+      if(bn&&_mkVisible(bn)) P.push({el:bn,mod:m,t:MUKI_MOD[m][0],d:MUKI_MOD[m][1]}); else resto.push(MUKI_MOD[m][0]); });
+    const menu=document.getElementById('bn-menu');
+    if(menu&&resto.length) P.push({el:menu,t:'Menú',d:'Aquí abres el resto de tus módulos: '+resto.join(', ')+'.'});
+  }
+  const sync=document.getElementById('rt-status-badge');
+  if(_mkVisible(sync)) P.push({el:sync,t:'¿Se guardó en la nube?',d:'Este botón te lo dice. Verde = todo guardado. Si aparece «sin subir», tócalo y se vuelve a intentar.'});
+  const tema=document.getElementById('btn-tema');
+  if(_mkVisible(tema)) P.push({el:tema,t:'Claro u oscuro',d:'Cambia la pantalla entre modo claro y modo oscuro, como te acomode más.'});
+  const chip=document.getElementById('topbar-chip');
+  if(_mkVisible(chip)) P.push({el:chip,t:'Tu usuario',d:'Aquí ves con quién entraste, cierras sesión y puedes volver a ver este tutorial cuando quieras.'});
+  P.push({t:'¡Listo!',d:'Ya conoces lo principal. Si lo necesitas otra vez: menú de tu usuario → «Ver tutorial con Muki».',grande:1,fin:1});
+  return P;
+}
+function mukiTour(){
+  mukiCerrar(true);
+  if(!document.getElementById('mk-css')){ const st=document.createElement('style'); st.id='mk-css'; st.textContent=MUKI_CSS; document.head.appendChild(st); }
+  const velo=document.createElement('div'); velo.id='mk-velo';
+  const spot=document.createElement('div'); spot.id='mk-spot';
+  const card=document.createElement('div'); card.id='mk-card'; card.setAttribute('role','dialog'); card.setAttribute('aria-live','polite');
+  document.body.append(velo,spot,card);
+  _mk={i:0,pasos:mukiPasos(),tecla:e=>{ if(e.key==='Escape') mukiCerrar(); else if(e.key==='ArrowRight') mukiIr(1); else if(e.key==='ArrowLeft') mukiIr(-1); },
+       re:()=>mukiPintar()};
+  document.addEventListener('keydown',_mk.tecla); window.addEventListener('resize',_mk.re);
+  mukiPintar();
+}
+function mukiIr(d){ if(!_mk) return; const n=_mk.i+d; if(n<0) return; if(n>=_mk.pasos.length){ mukiCerrar(); return; } _mk.i=n; mukiPintar(); }
+function mukiPintar(){
+  if(!_mk) return; const p=_mk.pasos[_mk.i], spot=document.getElementById('mk-spot'), card=document.getElementById('mk-card'); if(!spot||!card) return;
+  const tot=_mk.pasos.length, ult=_mk.i===tot-1;
+  card.className=p.grande?'grande':'';
+  card.innerHTML=`<div class="mk-fila"><div style="flex:none">${mukiSVG(p.grande?150:84)}</div><div style="min-width:0">
+      <div class="mk-nombre">Muki${p.grande?'':' · '+(_mk.i)+' de '+(tot-2)}</div><div class="mk-t">${p.t}</div><div class="mk-d">${p.d}</div></div></div>
+    <div class="mk-pie">${tot>9?`<div class="mk-barra"><i style="width:${Math.round(_mk.i/(tot-1)*100)}%"></i></div>`:`<div class="mk-pts">${_mk.pasos.map((_,k)=>`<i class="${k===_mk.i?'on':''}"></i>`).join('')}</div>`}
+      ${ult?'':'<button class="mk-salta" onclick="mukiCerrar()">Saltar</button>'}
+      ${_mk.i>0&&!ult?'<button onclick="mukiIr(-1)">Atrás</button>':''}
+      <button class="mk-si" onclick="mukiIr(1)">${_mk.i===0?'Empezar':ult?'¡Entendido!':'Siguiente'}</button></div>`;
+  card.style.animation='none'; void card.offsetWidth; card.style.animation='';
+  const W=window.innerWidth,H=window.innerHeight, cw=card.offsetWidth, ch=card.offsetHeight, m=12;
+  if(!p.el){ spot.classList.add('sin'); card.style.left=Math.round((W-cw)/2)+'px'; card.style.top=Math.round((H-ch)/2)+'px'; return; }
+  try{ p.el.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){}
+  const r=p.el.getBoundingClientRect(), pad=6;
+  spot.classList.remove('sin');
+  Object.assign(spot.style,{left:(r.left-pad)+'px',top:(r.top-pad)+'px',width:(r.width+pad*2)+'px',height:(r.height+pad*2)+'px'});
+  /* La tarjeta va pegada a lo que señala: a la derecha, debajo, encima o a la izquierda —la
+     primera que entre—. El eje libre se acomoda dentro de la pantalla en vez de descartar el lado:
+     así el chip del usuario (arriba a la derecha) lleva la tarjeta justo debajo, y el botón de
+     sincronía (abajo a la izquierda) la lleva justo encima. */
+  const cx=v=>Math.max(m,Math.min(W-cw-m,v)), cy=v=>Math.max(m,Math.min(H-ch-m,v));
+  const opciones=[
+    {x:r.right+18, y:cy(r.top+r.height/2-ch/2), ok:r.right+18+cw<=W-m},
+    {x:cx(r.left+r.width/2-cw/2), y:r.bottom+16, ok:r.bottom+16+ch<=H-m},
+    {x:cx(r.left+r.width/2-cw/2), y:r.top-ch-16, ok:r.top-ch-16>=m},
+    {x:r.left-cw-18, y:cy(r.top+r.height/2-ch/2), ok:r.left-cw-18>=m},
+  ];
+  let o=opciones.find(q=>q.ok);
+  if(!o) o={x:(W-cw)/2,y:r.top>H/2?m:H-ch-m};
+  card.style.left=Math.round(Math.max(m,Math.min(W-cw-m,o.x)))+'px';
+  card.style.top=Math.round(Math.max(m,Math.min(H-ch-m,o.y)))+'px';
+}
+function _mkClave(){ const u=(typeof usuarioActivo!=='undefined'&&usuarioActivo)||{}; return 'muki_tour_v'+MUKI_TOUR_V+'_'+String(u.usuario||u.email||u.rol||'anon'); }
+function mukiCerrar(silencio){
+  ['mk-velo','mk-spot','mk-card'].forEach(id=>document.getElementById(id)?.remove());
+  if(_mk){ document.removeEventListener('keydown',_mk.tecla); window.removeEventListener('resize',_mk.re); _mk=null;
+    if(!silencio){ try{ localStorage.setItem(_mkClave(),'1'); }catch(e){} } }
+}
+// Se ofrece solo la primera vez que ese usuario entra en este equipo.
+// Espera a que la app termine de acomodarse (el botón de sincronía aparece unos segundos después).
+function mukiTourAuto(intento){
+  try{ if(localStorage.getItem(_mkClave())==='1') return; }catch(e){ return; }
+  if(document.getElementById('mk-card')) return;
+  const listo=!!document.getElementById('rt-status-badge');
+  if(!listo && (intento||0)<12){ setTimeout(()=>mukiTourAuto((intento||0)+1),1000); return; }
+  if(document.querySelector('.modal.open, .modal-overlay.open, #dm-show')) return;
+  mukiTour();
+}
 function toggleMenuUsuario(ev){
   if(ev) ev.stopPropagation();
   const m=document.getElementById('topbar-menu'); if(!m) return;
