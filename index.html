@@ -2570,7 +2570,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <div class="login-brand-name"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-406</span></div>
+        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-407</span></div>
       </div>
       <div class="login-brand-bottom">
         <div class="login-brand-desc">
@@ -2615,7 +2615,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <span class="login-form-logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></span>
-        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.28-406</span></div>
+        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-407</span></div>
       </div>
 
       <div class="login-form-body">
@@ -2783,7 +2783,7 @@ select option{background:var(--coal3);}
     </div>
     <div class="logo-meta">
       <div class="logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.28-406</span></div>
+      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.29-407</span></div>
     </div>
   </div>
   <nav class="nav">
@@ -6039,6 +6039,7 @@ async function init(){
 }
 
 function mostrarLogin(){
+  try{ mukiSalirSesion(); }catch(e){}
   _dmLimpiarCapas(false);
   document.getElementById('login-screen').style.display = 'flex';
   mostrarBottomNav(false);
@@ -32260,7 +32261,7 @@ function iniciarSesion(user){
   mostrarBottomNav(true);
   try{ armarBottomNav(); }catch(e){}
   setTimeout(()=>setActiveBottomNav('dashboard'), 100);
-  try{ setTimeout(()=>{ try{ mukiTourAuto(); }catch(e){} }, 3500); }catch(e){}   // Muki: tutorial la primera vez
+  try{ clearTimeout(window._mkAutoT); window._mkAutoT=setTimeout(()=>{ try{ mukiTourAuto(); }catch(e){} }, 3500); }catch(e){}   // Muki: tutorial la primera vez
   // Extras — no críticos, no bloquean si fallan
   try{ setTimeout(() => deepmineVoice(), 300); }catch(e){}
   try{ mostrarConexiones(); }catch(e){}
@@ -32339,6 +32340,7 @@ function aplicarPermisosNavegacion(mods){
 }
 
 async function doLogout(){
+  try{ mukiSalirSesion(); }catch(e){}
   _dmLimpiarCapas(false);
   try{ await sb.auth.signOut(); }catch(e){}
   sesionOlvidar();
@@ -39960,7 +39962,18 @@ function mukiPasos(){
   P.push({t:'¡Listo!',d:'Ya puedes empezar a trabajar. Si necesitas repasarlo: menú de tu usuario → «Ver tutorial con Muki».',grande:1,fin:1});
   return P;
 }
+/* MUKI SOLO EXISTE DENTRO DE UNA SESIÓN. Se vio el 29/11/2026: si la sesión se cerraba o la app
+   volvía a la pantalla de inicio con el tutorial abierto —o a punto de abrirse—, Muki quedaba
+   flotando sobre el login señalando botones que ya no estaban. Ahora solo arranca con una sesión
+   iniciada y el sistema a la vista, se cierra al salir, y en cada paso vuelve a comprobarlo. */
+function _mkSesionActiva(){
+  try{ const ls=document.getElementById('login-screen');
+    return !!(typeof usuarioActivo!=='undefined' && usuarioActivo) && !(ls && getComputedStyle(ls).display!=='none'); }catch(e){ return false; }
+}
+function mukiSalirSesion(){ try{ clearTimeout(window._mkAutoT); }catch(e){} try{ mukiCerrar(true); }catch(e){}
+  try{ document.getElementById('inst-banner')?.remove(); }catch(e){} try{ if(typeof buscaCerrar==='function') buscaCerrar(); }catch(e){} }
 function mukiTour(){
+  if(!_mkSesionActiva()) return;
   mukiCerrar(true);
   if(!document.getElementById('mk-css')){ const st=document.createElement('style'); st.id='mk-css'; st.textContent=MUKI_CSS; document.head.appendChild(st); }
   const velo=document.createElement('div'); velo.id='mk-velo';
@@ -39972,9 +39985,10 @@ function mukiTour(){
   document.addEventListener('keydown',_mk.tecla); window.addEventListener('resize',_mk.re);
   mukiPintar();
 }
-function mukiIr(d){ if(!_mk) return; const n=_mk.i+d; if(n<0) return; if(n>=_mk.pasos.length){ mukiCerrar(); return; } _mk.i=n; mukiPintar(); }
+function mukiIr(d){ if(!_mk) return; if(!_mkSesionActiva()){ mukiCerrar(true); return; } const n=_mk.i+d; if(n<0) return; if(n>=_mk.pasos.length){ mukiCerrar(); return; } _mk.i=n; mukiPintar(); }
 function mukiPintar(){
-  if(!_mk) return; const p=_mk.pasos[_mk.i], spot=document.getElementById('mk-spot'), card=document.getElementById('mk-card'); if(!spot||!card) return;
+  if(!_mk) return; if(!_mkSesionActiva()){ mukiCerrar(true); return; }
+  const p=_mk.pasos[_mk.i], spot=document.getElementById('mk-spot'), card=document.getElementById('mk-card'); if(!spot||!card) return;
   const tot=_mk.pasos.length, ult=_mk.i===tot-1;
   card.className=p.grande?'grande':'';
   card.innerHTML=`<div class="mk-fila"><div style="flex:none">${mukiSVG(p.grande?150:84)}</div><div style="min-width:0">
@@ -40019,6 +40033,7 @@ function mukiCerrar(silencio){
 function mukiTourAuto(intento){
   try{ if(localStorage.getItem(_mkClave())==='1') return; }catch(e){ return; }
   if(document.getElementById('mk-card')) return;
+  if(!_mkSesionActiva()) return;                       // sin sesión, no hay tutorial
   const listo=!!document.getElementById('rt-status-badge');
   if(!listo && (intento||0)<12){ setTimeout(()=>mukiTourAuto((intento||0)+1),1000); return; }
   if(document.querySelector('.modal.open, .modal-overlay.open, #dm-show')) return;
