@@ -6562,12 +6562,14 @@ async function cargarAlmacenCombustibleSB(){
       // Combina memoria + localStorage + nube por id, conservando la versión de _ts MÁS RECIENTE
       // (última edición). Así una edición hecha en OTRO equipo (nube) gana sobre la copia local
       // vieja, y una edición local aún no subida también gana si es más nueva.
-      const merged=mergeById_ts(mergeById_ts(state.reportesGuardia||[], rLocal, _rgMetros), Array.isArray(rNube)?rNube:[], _rgMetros);
+      let merged=mergeById_ts(mergeById_ts(state.reportesGuardia||[], rLocal, _rgMetros), Array.isArray(rNube)?rNube:[], _rgMetros);
+      // Partes de este equipo que se perdieron en la nube (y quizá también aquí): se reponen
+      if(Array.isArray(rNube)){ state.reportesGuardia=merged; if(miosRevisar('reportes_guardia', rNube, false)) merged=state.reportesGuardia; }
       if(merged.length){
         state.reportesGuardia=merged;
         _lsEscribir(RG_KEY, merged);
-        // Re-sube el conjunto COMPLETO para que la nube tenga todos los reportes
-        await sbSyncModulo('reportes_guardia', merged);
+        // Solo se sube si este equipo trae algo que la nube no tiene (ver _sbAporta)
+        if(_sbAporta(merged, rNube)) await sbSyncModulo('reportes_guardia', merged);
       }
       try{ if(typeof sincronizarPerforacionReportes==='function') sincronizarPerforacionReportes(); }catch(e){}
       /* La lista de reportes ya estaba dibujada con lo que tenía el equipo: se vuelve a dibujar con lo
@@ -6582,7 +6584,7 @@ async function cargarAlmacenCombustibleSB(){
       if(merged.length){
         state.equiposOp=merged;
         try{ localStorage.setItem(EQOP_KEY, JSON.stringify(merged)); }catch(e){}
-        await sbSyncModulo('equipos_operacion', merged);
+        if(_sbAporta(merged, eNube)) await sbSyncModulo('equipos_operacion', merged);
       }
       try{ renderEquiposOp(); }catch(e){}
     }
@@ -6622,7 +6624,7 @@ async function cargarAlmacenCombustibleSB(){
       if(kMerged.length){
         state.mantenimiento=kMerged;
         try{localStorage.setItem(MANTKIT_KEY,JSON.stringify(kMerged));}catch(e){}
-        await sbSyncModulo('mant_kits', kMerged);
+        if(_sbAporta(kMerged, kNube)) await sbSyncModulo('mant_kits', kMerged);
       }
       const repNube=await sbLoadModulo('mant_repuestos');
       if(Array.isArray(repNube)&&repNube.length){
@@ -6657,12 +6659,14 @@ async function cargarAlmacenCombustibleSB(){
       const cNube=await sbLoadModulo('compresorista');
       // Fusiona nube + local por fecha|turno; gana la edición MÁS RECIENTE (_ts), no siempre la
       // local. Así un equipo con copia vieja ya no re-sube su versión y pisa una corrección remota.
-      const cMerged=_compMergeByTs(Array.isArray(cNube)?cNube:[], state.compresorista||[]);
+      let cMerged=_compMergeByTs(Array.isArray(cNube)?cNube:[], state.compresorista||[]);
+      if(Array.isArray(cNube)){ state.compresorista=cMerged; if(miosRevisar('compresorista', cNube, false)) cMerged=_compMergeByTs(cNube, state.compresorista); }
       if(cMerged.length){
         state.compresorista=cMerged;
         try{localStorage.setItem(COMP_STORAGE_KEY,JSON.stringify(cMerged));}catch(e){}
         try{ if(document.getElementById('log-combustible')&&typeof renderCombustible==='function') renderCombustible(); }catch(e){}
-        await sbSyncModulo('compresorista', cMerged);
+        const _ck=r=>r&&r.fecha?String(r.fecha)+'|'+String(r.turno||''):null;
+        if(_sbAporta(cMerged, cNube, _ck)) await sbSyncModulo('compresorista', cMerged);
       }
     }
     /* ── MONTE BRAVO ──────────────────────────────────────────────────────────────
@@ -9914,6 +9918,90 @@ async function _sbLeerFila(modulo){
   }catch(e){ return {ok:false, data:null}; }
 }
 let _personalBorradoOk=0;   // una sola confirmación por sesión para la poda grande
+/* ═══ SUBIR SOLO SI HAY ALGO QUE SUBIR (29/11/2026) ════════════════════════════════════════════
+   Al abrir la app cada equipo volvía a escribir ENTEROS los reportes de guardia, el compresorista,
+   las hojas de equipo y los kits, aunque no trajera nada nuevo: ~3.8 MB de subida por entrada, y
+   cada una obligaba a TODOS los demás equipos abiertos a bajar esos módulos otra vez. Peor: cada
+   una es "leer → juntar → escribir", y mientras se sube 1.6 MB con la señal de mina, el parte que
+   otro equipo guarde en esos segundos queda pisado. Así se perdieron el 27/11 Noche de guardia y
+   los dos partes de día del compresorista del 26 y 27/11. Ahora al abrir solo se sube si este
+   equipo aporta algo: un registro que la nube no tiene, o una edición más nueva que la suya. */
+function _sbCanon(v){ return Array.isArray(v)?'['+v.map(_sbCanon).join(',')+']'
+  :(v&&typeof v==='object')?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+_sbCanon(v[k])).join(',')+'}':JSON.stringify(v); }
+function _sbAporta(local, nube, clave){
+  if(!Array.isArray(nube)) return true;                  // no se pudo leer la nube: se sube como siempre
+  if(!Array.isArray(local)) return false;
+  const kof=clave||(r=>r&&r.id!=null?'id:'+r.id:null);
+  const N=new Map(); nube.forEach(r=>{ const k=kof(r); if(k!=null) N.set(String(k), r); });
+  for(const r of local){
+    if(!r) continue; const k=kof(r); if(k==null) return true;
+    const c=N.get(String(k)); if(!c) return true;         // la nube no lo tiene
+    if(c===r) continue;                                   // es el mismo objeto que llegó de la nube
+    const tl=Number(r._ts)||0, tc=Number(c._ts)||0;
+    if(tl>tc) return true; if(tl<tc) continue;            // edición local más nueva / la nube manda
+    if(JSON.stringify(r)!==JSON.stringify(c) && _sbCanon(r)!==_sbCanon(c)) return true;   // misma hora pero distinto: se sube
+  }
+  return false;
+}
+/* ═══ LO QUE ESTE EQUIPO REGISTRÓ, HASTA VERLO EN LA NUBE ════════════════════════════════════════
+   Cada parte que se guarda aquí se anota en una lista chica aparte (con su copia). Cada vez que la
+   nube llega a este equipo —al abrir, o en el sondeo, que ya la baja de todas formas— se mira si
+   esos partes están. Si alguno falta, nadie lo borró (lápida) y este equipo ya lo había subido, se
+   repone y se vuelve a subir. No agrega consultas: solo sube cuando de verdad se perdió algo. Lo
+   confirmado sale de la lista; nada se guarda más de 7 días. */
+const _MIOS_KEY='muki_mios_v1';
+const _sbUltOk={};                          // modulo -> hora de la última subida que entró bien
+const _miosUltRepo={};
+const _MIOS_CFG={
+  reportes_guardia:{ clave:r=>r&&r.id!=null?String(r.id):null,
+    lista:()=>(state.reportesGuardia=state.reportesGuardia||[]),
+    guardar:()=>{ try{ _lsEscribir(RG_KEY, state.reportesGuardia); }catch(e){} },
+    borrado:r=>typeof tombHas==='function'&&tombHas(r.id),
+    nombre:r=>'reporte de guardia '+r.fecha+' '+r.turno },
+  compresorista:{ clave:r=>r&&r.fecha?String(r.fecha)+'|'+String(r.turno||''):null,
+    lista:()=>(state.compresorista=state.compresorista||[]),
+    guardar:()=>{ try{ state.compresorista.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))); _lsEscribir(COMP_STORAGE_KEY, state.compresorista); }catch(e){} },
+    borrado:r=>typeof tombHas==='function'&&tombHas('comp:'+r.fecha+'|'+r.turno),
+    nombre:r=>'parte del compresorista '+r.fecha+' '+r.turno },
+};
+function _miosLeer(){ try{ return JSON.parse(localStorage.getItem(_MIOS_KEY)||'{}')||{}; }catch(e){ return {}; } }
+function _miosEscribir(o){ try{ _lsEscribir(_MIOS_KEY, o); }catch(e){} }
+function miosAnotar(modulo, rec){
+  try{ const c=_MIOS_CFG[modulo]; if(!c||!rec) return; const k=c.clave(rec); if(k==null) return;
+    const o=_miosLeer(); (o[modulo]=o[modulo]||{})[k]={t:Date.now(), ts:Number(rec._ts)||0, rec:JSON.parse(JSON.stringify(rec))};
+    _miosEscribir(o); }catch(e){}
+}
+function miosRevisar(modulo, nube, subir){
+  try{
+    const c=_MIOS_CFG[modulo]; if(!c||!Array.isArray(nube)) return 0;
+    const o=_miosLeer(), mios=o[modulo]; if(!mios||!Object.keys(mios).length) return 0;
+    const N=new Map(); nube.forEach(r=>{ const k=c.clave(r); if(k!=null) N.set(k, Number(r&&r._ts)||0); });
+    let cambio=false; const repuestos=[];
+    for(const k of Object.keys(mios)){
+      const m=mios[k]||{}, edad=Date.now()-(m.t||0);
+      if(!m.rec || (N.has(k) && N.get(k)>=(m.ts||0))){ delete mios[k]; cambio=true; continue; }   // llegó (o alguien lo editó después)
+      if(c.borrado(m.rec) || edad>7*864e5){ delete mios[k]; cambio=true; continue; }            // borrado a propósito, o ya viejo
+      // ¿ya debería estar? Solo si una subida de este módulo entró bien DESPUÉS de guardarlo (o
+      // pasaron 10 min) y no queda nada en cola: si no, la subida puede estar todavía en camino.
+      const enCola=(typeof _sbPend!=='undefined') && (modulo in _sbPend);
+      if(enCola || !((_sbUltOk[modulo]||0)>(m.t||0) || edad>10*60e3)) continue;
+      const L=c.lista(); const i=L.findIndex(r=>c.clave(r)===k);
+      if(i<0) L.push(m.rec); else if((Number(L[i]._ts)||0)<(m.ts||0)) L[i]=m.rec;
+      repuestos.push(m.rec);
+    }
+    if(cambio) _miosEscribir(o);
+    if(!repuestos.length) return 0;
+    c.guardar();
+    console.warn('[sync] faltaba en la nube y se repone:', repuestos.map(c.nombre));
+    if(subir!==false && Date.now()-(_miosUltRepo[modulo]||0)>60000){
+      _miosUltRepo[modulo]=Date.now();
+      try{ sbSyncModulo(modulo, c.lista()); }catch(e){}
+      try{ showNotif('Se volvió a subir: '+repuestos.map(c.nombre).join(', ')+' (no estaba en la nube)','warn'); }catch(e){}
+      try{ if(typeof _rtRerenderDebounced==='function') _rtRerenderDebounced(); }catch(e){}
+    }
+    return repuestos.length;
+  }catch(e){ return 0; }
+}
 async function _sbSubirModulo(modulo){
   if(!SB_ONLINE || !CLOUD_SYNC_READY) return false;
   if(!(modulo in _sbPend)) return true;
@@ -10098,6 +10186,7 @@ async function _sbSubirModulo(modulo){
       err=r&&r.error;
     }catch(e){ err=e||new Error('upsert'); }
     if(!err){
+      try{ _sbUltOk[modulo]=Date.now(); }catch(e){}
       if(_sbPend[modulo]===dataObj || (_sbPendVer[modulo]||0)===_ver0){ delete _sbPend[modulo]; _sbPendSave(); }
       // La fila buena ya quedó escrita con todo unido: el buzón de este equipo ya no hace falta.
       if(_obxUsado.has(modulo)){
@@ -10288,6 +10377,7 @@ let _rtVivo=false;
 
 // Aplica al estado local un módulo que cambió en la nube (SIN re-subir → evita bucles).
 function _rtAplicarModulo(modulo, data){
+  if(_MIOS_CFG[modulo]){ try{ setTimeout(()=>miosRevisar(modulo, data), 0); }catch(e){} }
   /* Buzón de otro equipo: se une a su módulo por id, igual que si hubiera llegado por la fila
      compartida. No se re-sube nada desde aquí; el que pueda escribir la fila buena ya lo hará. */
   if(String(modulo).indexOf('obx_')===0){
@@ -27382,6 +27472,7 @@ function guardarReporteGuardia(){
   const idx=state.reportesGuardia.findIndex(r=>r.id===rep.id);
   if(idx>=0){rep.creadoEn=state.reportesGuardia[idx].creadoEn||rep.creadoEn;state.reportesGuardia[idx]=rep;}
   else state.reportesGuardia.push(rep);
+  try{ miosAnotar('reportes_guardia', rep); }catch(e){}   // se vigila hasta verlo en la nube
   // Sincronizar avance lineal (suma de disparos) con state.perforacion → dashboard y operaciones
   state.perforacion=(state.perforacion||[]).filter(p=>p._rg!==rep.id);
   FRENTES.forEach(f=>{
@@ -36604,6 +36695,7 @@ function _guardarReporteComp() {
     state.compresorista.push(reporte);
   }
   state.compresorista.sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  try{ miosAnotar('compresorista', reporte); }catch(e){}   // se vigila hasta verlo en la nube
   // Si no se pudo escribir en el equipo, el parte NO está a salvo: se dice y se ofrece el
   // respaldo, en vez de cerrar el formulario cantando victoria.
   if(compGuardarLocal()===false){
