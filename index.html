@@ -2640,7 +2640,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <div class="login-brand-name"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-408</span></div>
+        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-409</span></div>
       </div>
       <div class="login-brand-bottom">
         <div class="login-brand-desc">
@@ -2685,7 +2685,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <span class="login-form-logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></span>
-        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-408</span></div>
+        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-409</span></div>
       </div>
 
       <div class="login-form-body">
@@ -2853,7 +2853,7 @@ select option{background:var(--coal3);}
     </div>
     <div class="logo-meta">
       <div class="logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.29-408</span></div>
+      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.29-409</span></div>
     </div>
   </div>
   <nav class="nav">
@@ -32381,8 +32381,10 @@ function iniciarSesion(user){
   mostrarBottomNav(true);
   try{ armarBottomNav(); }catch(e){}
   setTimeout(()=>setActiveBottomNav('dashboard'), 100);
-  try{ clearTimeout(window._mkAutoT); window._mkAutoT=setTimeout(()=>{ try{ mukiTourAuto(); }catch(e){} }, 3500); }catch(e){}   // Muki: tutorial la primera vez
-  try{ setTimeout(()=>{ try{ instalarOfrecer(false); }catch(e){} }, 25000); }catch(e){}   // ofrecer instalar, después del tutorial
+  /* Muki sale apenas termina la pantalla de carga (lo dispara initSistema al cerrarla). Este
+     reloj es solo el respaldo por si la carga no avisara. */
+  try{ clearTimeout(window._mkAutoT); window._mkAutoT=setTimeout(()=>{ try{ mukiTourAuto(); }catch(e){} }, 30000); }catch(e){}
+  try{ setTimeout(()=>{ try{ instalarOfrecer(false); }catch(e){} }, 40000); }catch(e){}   // ofrecer instalar, después del tutorial
   // Extras — no críticos, no bloquean si fallan
   try{ setTimeout(() => deepmineVoice(), 300); }catch(e){}
   /* Los avisos de "conectando módulos" corrían con un reloj fijo, sin relación con la carga real.
@@ -32601,7 +32603,9 @@ async function initSistema(){
   // lo que haya.
   window._uxCargando=true;
   try{ return await _initSistema(); }
-  finally{ window._uxCargando=false; try{ mukiCargaOcultar(false); }catch(e){} try{ renderDashMina(); }catch(e){} }
+  finally{ window._uxCargando=false; try{ mukiCargaOcultar(false); }catch(e){} try{ renderDashMina(); }catch(e){}
+    // El tutorial sale de inmediato al terminar la carga: lo que dura el desvanecido y nada más.
+    try{ clearTimeout(window._mkAutoT); window._mkAutoT=setTimeout(()=>{ try{ mukiTourAuto(); }catch(e){} }, 1500); }catch(e){} }
 }
 async function _initSistema(){
   const now = new Date();
@@ -39996,7 +40000,7 @@ async function puntoDiaGuardar(forzar){
    arma con los botones del menú que están habilitados para él, no con una lista fija.
    Sale una sola vez por usuario (se recuerda en este equipo) y se puede volver a ver desde el menú
    del usuario. Todo es SVG y CSS de la propia app: funciona sin internet. */
-const MUKI_TOUR_V=1;
+const MUKI_TOUR_V=2;   // 29/11/2026: versión de 8 pasos; sale una vez a todos, también a quien vio la anterior
 let _mkN=0;
 function mukiSVG(tam){
   /* Un solo degradado en coordenadas de la figura (userSpaceOnUse): antes cada círculo de la nube
@@ -40167,8 +40171,8 @@ function mukiTourAuto(intento){
   try{ if(localStorage.getItem(_mkClave())==='1') return; }catch(e){ return; }
   if(document.getElementById('mk-card')) return;
   if(!_mkSesionActiva()) return;                       // sin sesión, no hay tutorial
-  const listo=!!document.getElementById('rt-status-badge');
-  if(!listo && (intento||0)<12){ setTimeout(()=>mukiTourAuto((intento||0)+1),1000); return; }
+  const cargando=!!document.querySelector('#muki-carga.on');      // detrás de la carga no se vería
+  if(cargando && (intento||0)<40){ clearTimeout(window._mkAutoT); window._mkAutoT=setTimeout(()=>mukiTourAuto((intento||0)+1),500); return; }
   if(document.querySelector('.modal.open, .modal-overlay.open, #dm-show')) return;
   mukiTour();
 }
