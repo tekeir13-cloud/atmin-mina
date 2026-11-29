@@ -2666,7 +2666,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <div class="login-brand-name"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-412</span></div>
+        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-413</span></div>
       </div>
       <div class="login-brand-bottom">
         <div class="login-brand-desc">
@@ -2711,7 +2711,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <span class="login-form-logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></span>
-        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-412</span></div>
+        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-413</span></div>
       </div>
 
       <div class="login-form-body">
@@ -2879,7 +2879,7 @@ select option{background:var(--coal3);}
     </div>
     <div class="logo-meta">
       <div class="logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.29-412</span></div>
+      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.29-413</span></div>
     </div>
   </div>
   <nav class="nav">
@@ -40343,12 +40343,18 @@ function mukiCerrar(silencio){
 // (al iniciar sesión o al abrir la app con la sesión guardada). Una vez por entrada: si lo omite o lo
 // termina no vuelve hasta que cierre sesión o vuelva a abrir la app. Sale apenas se va la carga.
 function mukiTourAuto(intento){
+  /* 29/11/2026: "siempre debe aparecer". Antes tenía UN intento al cerrar la carga: si justo en ese
+     segundo había una ventana abierta encima, o la sesión aún no terminaba de armarse, se rendía y
+     no volvía a probar en toda la entrada. Ahora espera lo que haga falta —la carga, una ventana, la
+     presentación— y solo se rinde si la persona cierra sesión. */
+  intento=intento||0;
   if(window._mkYaEstaEntrada) return;
   if(document.getElementById('mk-card')) return;
-  if(!_mkSesionActiva()) return;                       // sin sesión, no hay tutorial
-  const cargando=!!document.querySelector('#muki-carga.on');      // detrás de la carga no se vería
-  if(cargando && (intento||0)<40){ clearTimeout(window._mkAutoT); window._mkAutoT=setTimeout(()=>mukiTourAuto((intento||0)+1),500); return; }
-  if(document.querySelector('.modal.open, .modal-overlay.open, #dm-show')) return;
+  const otraVez=ms=>{ if(intento<400){ clearTimeout(window._mkAutoT); window._mkAutoT=setTimeout(()=>mukiTourAuto(intento+1),ms); } };
+  if(typeof usuarioActivo==='undefined' || !usuarioActivo) return;          // sin sesión, no hay tutorial
+  if(!_mkSesionActiva()){ otraVez(1000); return; }                            // la sesión aún se está armando
+  if(document.querySelector('#muki-carga.on')){ otraVez(500); return; }       // detrás de la carga no se vería
+  if(document.querySelector('.modal.open, .modal-overlay.open, #dm-show')){ otraVez(1500); return; }   // hay algo abierto: espera
   window._mkYaEstaEntrada=true;
   mukiTour();
 }
