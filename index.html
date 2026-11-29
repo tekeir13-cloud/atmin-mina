@@ -560,10 +560,36 @@ select option{background:var(--coal3);}
 @keyframes nchk-c{to{stroke-dashoffset:0}}@keyframes nchk-p{to{stroke-dashoffset:0}}
 /* Entrada suave al cambiar de módulo o de pestaña */
 .ux-entra{animation:ux-entra .28s ease-out}
-/* Solo opacidad: un transform en el módulo volvería a las ventanas fijas de adentro relativas a él
-   mientras dura la animación, y saltarían de lugar. */
+/* Respaldo de solo opacidad: se usa cuando el módulo tiene abierta una ventana fija adentro (un
+   transform la volvería relativa al módulo mientras dura la animación y saltaría de lugar). */
 @keyframes ux-entra{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.ux-entra{animation:none}.notif .nchk circle,.notif .nchk path{animation:none;stroke-dashoffset:0}}
+/* TRANSICIONES ENTRE MÓDULOS (29/11/2026) — el módulo nuevo sube y se enfoca; sus bloques entran en
+   cascada. Las pestañas se deslizan hacia el lado al que vas. El resaltado del menú y de las
+   pestañas corre de un botón al otro, con un pequeño rebote. */
+.page{animation:none}
+.ux-mod{animation:ux-mod .42s cubic-bezier(.22,1,.36,1) both}
+.ux-mod-h{animation:ux-mod .46s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--ux-i,0) * 45ms)}
+@keyframes ux-mod{from{opacity:0;transform:translateY(16px) scale(.992);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.ux-tab-der{animation:ux-tab-der .34s cubic-bezier(.22,1,.36,1) both}
+.ux-tab-izq{animation:ux-tab-izq .34s cubic-bezier(.22,1,.36,1) both}
+@keyframes ux-tab-der{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes ux-tab-izq{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+@media (max-width:768px){@keyframes ux-mod{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}}
+.nav,.mod-tabs{position:relative}
+.ux-pild{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:7px;opacity:0;
+  background:var(--accent-dim);border:1px solid var(--accent-border);box-sizing:border-box;
+  transition:transform .42s cubic-bezier(.34,1.32,.64,1),width .42s cubic-bezier(.34,1.32,.64,1),height .3s ease,opacity .2s}
+.ux-pild.on{opacity:1}
+.ux-pild.quieta{transition:none}
+.nav .ux-pild::before{content:'';position:absolute;left:-1px;top:50%;transform:translateY(-50%);width:3px;height:16px;background:var(--accent);border-radius:0 2px 2px 0}
+.con-pild > .nav-item,.con-pild > .mod-tab{position:relative;z-index:1}
+.con-pild > .nav-item.active,.con-pild > .mod-tab.active{background:transparent!important;border-color:transparent!important}
+.con-pild > .nav-item.active::before{display:none}
+.bottom-nav .ux-pild{background:none;border:none;border-radius:0 0 3px 3px;height:3px!important}
+.bottom-nav .ux-pild::before{content:'';position:absolute;left:50%;top:0;width:26px;height:3px;transform:translateX(-50%);background:var(--accent-light);border-radius:0 0 3px 3px;box-shadow:0 0 10px var(--accent)}
+.nav-item,.mod-tab{transition:color .15s ease,background .15s ease,border-color .15s ease,transform .12s ease}
+.nav-item:active,.mod-tab:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.ux-entra,.ux-mod,.ux-mod-h,.ux-tab-der,.ux-tab-izq{animation:none}.ux-pild{transition:none}.nav-item:active,.mod-tab:active{transform:none}.notif .nchk circle,.notif .nchk path{animation:none;stroke-dashoffset:0}}
 
 /* MODAL */
 .modal-overlay{
@@ -5837,7 +5863,7 @@ function navigate(page){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
   document.getElementById('page-'+page).classList.add('active');
-  _ux_entra(document.getElementById('page-'+page));   // entrada suave del módulo
+  _ux_modulo(document.getElementById('page-'+page));   // entrada del módulo: sube, se enfoca, en cascada
   document.querySelectorAll('.nav-item').forEach(n=>{if(n.getAttribute('onclick')==='navigate(\'' + page + '\')')n.classList.add('active');});
   document.getElementById('page-title').textContent=PT[page]||page;
   renderPage(page);
@@ -5870,6 +5896,7 @@ function _modTabs(mod){
   return pg?pg.querySelectorAll('.mod-tab'):[];
 }
 function modTab(mod, pane, btn){
+  const _iVieja=[..._modTabs(mod)].findIndex(t=>t.classList.contains('active'));   // de dónde viene
   // Ocultar TODOS los panes del módulo explícitamente por ID
   const panes = MODULE_PANES[mod] || [];
   panes.forEach(p => {
@@ -5880,9 +5907,12 @@ function modTab(mod, pane, btn){
   _modTabs(mod).forEach(t => t.classList.remove('active'));
   // Si no llegó el botón (llamadas por código), marcar el que apunta a este pane
   if(!btn){ btn=[..._modTabs(mod)].find(t=>(t.getAttribute('onclick')||'').includes("'"+pane+"'"))||null; }
+  // Hacia qué lado se va: la pestaña nueva entra desde la derecha si está más a la derecha
+  const _iNueva=[..._modTabs(mod)].indexOf(btn);
   // Activar el pane seleccionado
   const target = document.getElementById(mod + '-' + pane);
-  if(target){ target.classList.add('active'); target.style.display = 'block'; _ux_entra(target); }
+  if(target){ target.classList.add('active'); target.style.display = 'block';
+    _ux_pestana(target, (_iVieja<0||_iNueva<0||_iNueva===_iVieja)?0:(_iNueva>_iVieja?1:-1)); }
   // Activar el tab seleccionado
   if(btn) btn.classList.add('active');
   // Recordar también la pestaña, no solo el módulo: si la app se recarga sola estando en
@@ -5969,6 +5999,58 @@ function sueldoTxt(p, valor){
 /* ═══ DETALLES DE ACABADO (28/11/2026) ════════════════════════════════════════════════════
    Pedido del usuario: que la app se sienta "top". Son toques de movimiento cortos y sobrios, y
    todos respetan "reducir movimiento" del sistema operativo. */
+/* Entrada de un módulo: el módulo sube y se enfoca, y sus bloques de primer nivel entran en cascada.
+   Si adentro hay una ventana fija abierta, solo se desvanece (ver la nota del CSS). */
+function _uxSinMovimiento(){ try{ return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } }
+function _uxFijoAbierto(el){
+  try{ return [...el.querySelectorAll('[id^="modal"],.modal,.modal-overlay')].some(m=>getComputedStyle(m).display!=='none'&&getComputedStyle(m).position==='fixed'); }catch(e){ return true; }
+}
+function _uxLimpiar(el,clases,ms){ clearTimeout(el._uxT); el._uxT=setTimeout(()=>{ el.classList.remove(...clases); el.style.removeProperty('--ux-i'); },ms); }
+function _ux_modulo(el){
+  if(!el) return; if(_uxSinMovimiento()) return;
+  if(window._uxCargando || _uxFijoAbierto(el)){ _ux_entra(el); return; }
+  const hijos=[...el.children].filter(h=>h.offsetParent!==null||getComputedStyle(h).display!=='none');
+  [el,...el.querySelectorAll('.ux-mod-h')].forEach(x=>x.classList.remove('ux-mod','ux-mod-h','ux-entra'));
+  if(hijos.length>=2 && hijos.length<=14){
+    hijos.forEach((h,i)=>{ h.classList.remove('ux-mod-h'); h.style.setProperty('--ux-i',Math.min(i,6)); void h.offsetWidth; h.classList.add('ux-mod-h'); _uxLimpiar(h,['ux-mod-h'],800); });
+  } else { void el.offsetWidth; el.classList.add('ux-mod'); _uxLimpiar(el,['ux-mod'],600); }
+}
+/* Pestañas: el contenido nuevo entra deslizándose desde el lado de la pestaña que tocaste. */
+function _ux_pestana(el,lado){
+  if(!el) return; if(_uxSinMovimiento()) return;
+  if(!lado || _uxFijoAbierto(el)){ _ux_entra(el); return; }
+  el.classList.remove('ux-tab-der','ux-tab-izq','ux-entra'); void el.offsetWidth;
+  const c=lado>0?'ux-tab-der':'ux-tab-izq'; el.classList.add(c); _uxLimpiar(el,[c],500);
+}
+/* EL RESALTADO QUE CORRE. Una sola "píldora" por menú (lateral, pestañas de cada módulo, barra de
+   abajo en celular) que se desliza hasta el botón activo. Se reacomoda sola cuando cambia la clase
+   'active' —la cambie quien la cambie— o el tamaño del menú. Mientras no esté bien puesta, el botón
+   activo conserva su propio fondo (la clase con-pild solo se pone cuando la píldora ya llegó). */
+const _UX_PILD=[['.nav','.nav-item'],['.mod-tabs','.mod-tab'],['.bottom-nav','.bn-item']];
+function _uxPildPoner(cont,itemSel){
+  let p=cont.querySelector(':scope > .ux-pild');
+  if(!p){ p=document.createElement('span'); p.className='ux-pild quieta'; cont.insertBefore(p,cont.firstChild); }
+  const a=cont.querySelector(':scope > '+itemSel+'.active');
+  if(!a || !a.offsetWidth || !cont.offsetWidth){ p.classList.remove('on'); cont.classList.remove('con-pild'); p._ok=false; return; }
+  const x=a.offsetLeft, y=a.offsetTop, w=a.offsetWidth, h=a.offsetHeight;
+  if(!p._ok){ p.classList.add('quieta'); }                 // primera vez o venía oculta: aparece en su sitio, sin viajar
+  const k=x+','+y+','+w+','+h;
+  if(p._k!==k){ p._k=k; p.style.transform='translate('+x+'px,'+y+'px)'; p.style.width=w+'px'; p.style.height=h+'px'; }
+  if(!p._ok){ void p.offsetWidth; p.classList.remove('quieta'); p._ok=true; }
+  if(!p.classList.contains('on')) p.classList.add('on'); if(!cont.classList.contains('con-pild')) cont.classList.add('con-pild');
+}
+function _uxPildIniciar(){
+  if(window._uxPildListo) return; window._uxPildListo=true;
+  const todos=[]; _UX_PILD.forEach(([c,i])=>document.querySelectorAll(c).forEach(el=>todos.push([el,i])));
+  let pend=false; const rehacer=()=>{ if(pend) return; pend=true; requestAnimationFrame(()=>{ pend=false; todos.forEach(([el,i])=>{ try{ _uxPildPoner(el,i); }catch(e){} }); }); };
+  // Solo cuentan los cambios en los botones: los de la propia píldora o del menú (con-pild) no,
+  // porque si no se perseguiría a sí misma cuadro tras cuadro.
+  const conts=new Set(todos.map(t=>t[0]));
+  try{ const mo=new MutationObserver(recs=>{ if(recs.some(r=>!conts.has(r.target) && !(r.target.classList&&r.target.classList.contains('ux-pild')))) rehacer(); }); todos.forEach(([el])=>mo.observe(el,{subtree:true,attributes:true,attributeFilter:['class','style']})); }catch(e){}
+  try{ const ro=new ResizeObserver(rehacer); todos.forEach(([el])=>ro.observe(el)); }catch(e){}
+  window.addEventListener('resize',rehacer); rehacer();
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',_uxPildIniciar); else setTimeout(_uxPildIniciar,0);
 function _ux_entra(el){
   if(!el) return;
   try{ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return; }catch(e){}
