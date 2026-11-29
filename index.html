@@ -2640,7 +2640,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <div class="login-brand-name"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-409</span></div>
+        <div class="login-brand-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-410</span></div>
       </div>
       <div class="login-brand-bottom">
         <div class="login-brand-desc">
@@ -2685,7 +2685,7 @@ select option{background:var(--coal3);}
 </g></svg>
         </div>
         <span class="login-form-logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></span>
-        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-409</span></div>
+        <div class="login-form-logo-tagline">Operaciones Mineras Inteligentes · <span class="app-version-login" style="font-weight:800;color:var(--accent)">v2026.11.29-410</span></div>
       </div>
 
       <div class="login-form-body">
@@ -2853,7 +2853,7 @@ select option{background:var(--coal3);}
     </div>
     <div class="logo-meta">
       <div class="logo-text"><span class="mk-w1">MUKI</span><span class="mk-w2">CLOUD</span></div>
-      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.29-409</span></div>
+      <div class="logo-sub">Operaciones Mineras <span id="app-version" title="Versión de la app" style="opacity:0.65;font-size:9px">v2026.11.29-410</span></div>
     </div>
   </div>
   <nav class="nav">
@@ -7576,8 +7576,8 @@ const DM_CSS=`
    por eso queda en '2026-11'. Para volver al ciclo real basta con poner null.
    SOLO CAMBIA LO QUE SE MIRA —portada, factor de carga, tablero y eficiencia operativa—. Guardar,
    cerrar, bloquear y el resto de Operaciones siguen con el ciclo real. */
-const OPS_CICLO_VISTA='2026-11';        // 28/11/2026: el usuario pidió ver otra vez el ciclo que empezó el 26/10…
-const OPS_CICLO_VISTA_FIN='2026-11-30';  // …estirado hasta el 30/11, como si todavía siguiera abierto
+const OPS_CICLO_VISTA=null;              // 29/11/2026: de vuelta en línea, ciclo real (26 → 25)
+const OPS_CICLO_VISTA_FIN=null;          // solo cuenta junto con OPS_CICLO_VISTA
 /* La ventana que se MIRA en Operaciones: la del ciclo, o la del ciclo en revisión estirada hasta
    OPS_CICLO_VISTA_FIN. Solo la usan las vistas (portada, factor de carga, tablero, eficiencia y
    producido); guardar y cerrar siguen con ventanaMes y el ciclo real. */
@@ -40000,7 +40000,7 @@ async function puntoDiaGuardar(forzar){
    arma con los botones del menú que están habilitados para él, no con una lista fija.
    Sale una sola vez por usuario (se recuerda en este equipo) y se puede volver a ver desde el menú
    del usuario. Todo es SVG y CSS de la propia app: funciona sin internet. */
-const MUKI_TOUR_V=2;   // 29/11/2026: versión de 8 pasos; sale una vez a todos, también a quien vio la anterior
+const MUKI_TOUR_V=2;   // versión del tutorial (solo marca quién lo terminó; desde el 29/11/2026 sale en cada entrada)
 let _mkN=0;
 function mukiSVG(tam){
   /* Un solo degradado en coordenadas de la figura (userSpaceOnUse): antes cada círculo de la nube
@@ -40107,7 +40107,7 @@ function _mkSesionActiva(){
   try{ const ls=document.getElementById('login-screen');
     return !!(typeof usuarioActivo!=='undefined' && usuarioActivo) && !(ls && getComputedStyle(ls).display!=='none'); }catch(e){ return false; }
 }
-function mukiSalirSesion(){ try{ clearTimeout(window._mkAutoT); }catch(e){} try{ mukiCerrar(true); }catch(e){}
+function mukiSalirSesion(){ window._mkYaEstaEntrada=false; try{ clearTimeout(window._mkAutoT); }catch(e){} try{ mukiCerrar(true); }catch(e){}
   try{ document.getElementById('inst-banner')?.remove(); }catch(e){} try{ if(typeof buscaCerrar==='function') buscaCerrar(); }catch(e){} }
 function mukiTour(){
   if(!_mkSesionActiva()) return;
@@ -40165,15 +40165,17 @@ function mukiCerrar(silencio){
   if(_mk){ document.removeEventListener('keydown',_mk.tecla); window.removeEventListener('resize',_mk.re); _mk=null;
     if(!silencio){ try{ localStorage.setItem(_mkClave(),'1'); }catch(e){} } }
 }
-// Se ofrece solo la primera vez que ese usuario entra en este equipo.
-// Espera a que la app termine de acomodarse (el botón de sincronía aparece unos segundos después).
+// 29/11/2026, pedido del usuario: el tutorial inicial sale SIEMPRE, cada vez que alguien entra
+// (al iniciar sesión o al abrir la app con la sesión guardada). Una vez por entrada: si lo omite o lo
+// termina no vuelve hasta que cierre sesión o vuelva a abrir la app. Sale apenas se va la carga.
 function mukiTourAuto(intento){
-  try{ if(localStorage.getItem(_mkClave())==='1') return; }catch(e){ return; }
+  if(window._mkYaEstaEntrada) return;
   if(document.getElementById('mk-card')) return;
   if(!_mkSesionActiva()) return;                       // sin sesión, no hay tutorial
   const cargando=!!document.querySelector('#muki-carga.on');      // detrás de la carga no se vería
   if(cargando && (intento||0)<40){ clearTimeout(window._mkAutoT); window._mkAutoT=setTimeout(()=>mukiTourAuto((intento||0)+1),500); return; }
   if(document.querySelector('.modal.open, .modal-overlay.open, #dm-show')) return;
+  window._mkYaEstaEntrada=true;
   mukiTour();
 }
 /* ═══ BUSCADOR RÁPIDO (Ctrl+K) ════════════════════════════════════════════════════════════════

@@ -116,11 +116,16 @@ Residente** (quien dirigió el trabajo, quien paga, quien responde).
 - **Logística, Recursos Humanos, Mantenimiento** y los tanques van por **mes calendario, del 1 al
   último día**, también en sus cuadros del dashboard.
 - **Vista en revisión:** `OPS_CICLO_VISTA` (+ `OPS_CICLO_VISTA_FIN`) en `index.html` fija las vistas de
-  Operaciones en un ciclo ya cerrado, y lo puede estirar hasta una fecha. **Hoy (28/11/2026):
-  `'2026-11'` hasta `'2026-11-30'`** → se ve el ciclo 26/10 → 30/11 como si siguiera abierto,
-  incluido lo producido del 26 al 30/11. **Cuando el usuario pida "regresarlo en línea", se pone
-  `OPS_CICLO_VISTA=null`** (el FIN deja de contar solo). Solo cambia lo que se mira (`opsVentanaVista`);
-  guardar y cerrar siempre usan el ciclo real.
+  Operaciones en un ciclo ya cerrado, y lo puede estirar hasta una fecha. **Hoy (29/11/2026): `null`
+  → en línea, ciclo real.** Si el usuario pide ver un ciclo anterior, se pone `'AAAA-MM'` (y el FIN si
+  lo quiere estirado). Solo cambia lo que se mira (`opsVentanaVista`); guardar y cerrar siempre usan el
+  ciclo real.
+
+## MUKI — EL TUTORIAL INICIAL SALE SIEMPRE
+
+Pedido del usuario (29/11/2026): **el tutorial con Muki aparece en cada entrada**, apenas se va la
+pantalla de carga, con su botón "Omitir tutorial". Una vez por entrada (`window._mkYaEstaEntrada`,
+se limpia en `mukiSalirSesion`). **Nunca sin sesión**: `_mkSesionActiva()` lo impide sobre el login.
 
 ## PROPUESTAS GUARDADAS (no implementar sin pedido)
 
